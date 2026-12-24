@@ -13,8 +13,12 @@ use rust_msdk::{
 use std::{convert::Infallible, net::SocketAddr, sync::Arc, time::Duration};
 use tower::{Layer, ServiceExt, service_fn};
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn http_admission() {
+    // With HTTP alone the limiter uses std::time::Instant, which cannot be paused.
+    #[cfg(feature = "tokio")]
+    tokio::time::pause();
+    let window = Duration::from_millis(1500);
     let spec = [
         Field::new("user", "subject"),
         Field::new("device", "device_id"),
@@ -22,7 +26,7 @@ async fn http_admission() {
     let g = Generator::new(&spec, &keygen::sources()).unwrap();
     let limiter = Limiter::new(Policy {
         limit: 1,
-        window: Duration::from_millis(1500),
+        window,
         max_keys: 3,
     })
     .unwrap();
@@ -64,7 +68,7 @@ async fn http_admission() {
             assert_eq!(res.headers()["retry-after"], "2")
         }
     }
-    tokio::time::advance(Duration::from_millis(1500)).await;
+    tokio::time::sleep(window).await;
     assert_eq!(call("c", "phone").await.unwrap().status(), 204);
 }
 
