@@ -2,13 +2,15 @@
 
 Rust library for composing Microships applications. The `configs` module loads [MSA 0.4.0, format 3](https://github.com/microships/msa/tree/v0.4.0) bindings for Entry and Exit. The [rate limit component](#rate-limits) controls admissions per key. [Timeouts](#timeouts) bound the time available for an operation. [Retry](#retry) repeats selected failures within that budget. A [circuit breaker](#circuit-breaker) pauses calls to an unhealthy dependency.
 
-## Install v0.1.0
+[Compose HTTP adapters](#compose-http-adapters) · [Load configuration](#load-at-startup)
+
+## Install v0.2.0
 
 Use a Rust toolchain supporting edition 2024. Add the Git dependency to your application's `Cargo.toml`.
 
 ```toml
 [dependencies]
-rust-msdk = { git = "https://github.com/microships/rust-msdk.git", tag = "v0.1.0", features = ["http", "tokio"] }
+rust-msdk = { git = "https://github.com/microships/rust-msdk.git", tag = "v0.2.0", features = ["http", "tokio"] }
 ```
 
 Choose features according to the operations your application uses.
@@ -27,12 +29,58 @@ Run these commands from the SDK repository root. The factory example prints the 
 ```sh
 MSA_ENV=local cargo run --locked --example factory
 MSA_ENV=stage cargo run --locked --example factory
+MSA_ENV=local cargo run --locked --all-features --example http_key
 cargo run --locked --all-features --example breaker
 cargo fmt --all -- --check
 cargo clippy --locked --all-features --all-targets -- -D warnings
 cargo test --locked --all-features
 cargo doc --locked --no-deps --all-features
 ```
+
+## Compose HTTP adapters
+
+Enable `http` and `tokio` for the complete example. Keep each component alive across calls.
+
+### Incoming requests
+
+Wrap a Tower service using the layers in request order. The example uses `tower::ServiceBuilder` from Tower 0.5.
+
+```rust
+use rust_msdk::adapters::http::{keygen, RateLimitLayer, TimeoutLayer};
+use rust_msdk::components::flow::{ratelimit::Limiter, timeout};
+
+let limiter = Limiter::new(policy)?;
+let budget = timeout::Policy::new(duration)?;
+
+let limit = RateLimitLayer::new(limiter.into(), keygen::by_subject());
+let deadline = TimeoutLayer::new(budget);
+let service = tower::ServiceBuilder::new()
+    .layer(limit)
+    .layer(deadline)
+    .service(read_user);
+```
+
+Pass an owned limiter with `limiter.into()` or clone a shared `Arc<Limiter>`. With just one layer, import `tower::Layer` and call `limit.layer(read_user)`. Service clones share the same limiter. Use separate limiters for independent budgets.
+
+Authentication should insert `keygen::Attributes` before admission. Choose `by_subject()` for one budget per user, `by_subject_and_device()` for one per pair, or `by_remote_ip()` for the TCP peer supplied as a socket address extension. The [configurable example](examples/http_key/main.rs) uses an ordered key specification for custom groupings.
+
+### Outgoing calls
+
+Create a reusable adapter for each component. Each call to `send` must produce a fresh, replay-safe request, body and future.
+
+```rust
+use http::StatusCode;
+use rust_msdk::adapters::http::{CircuitBreaker, Retry};
+
+let retry_http = Retry::new(retry_policy, [StatusCode::SERVICE_UNAVAILABLE]);
+let breaker_http = CircuitBreaker::new(breaker, [
+    StatusCode::BAD_GATEWAY, StatusCode::SERVICE_UNAVAILABLE,
+]);
+
+let response = retry_http.run(|| breaker_http.run(send)).await?;
+```
+
+Here `send` is a reusable function or copyable closure. The breaker sees each attempt. By default only selected statuses count as failures, so an open circuit stops retries. Use `.on_error(...)` to select transport errors. In this order the retry classifier receives `circuit_breaker::Error<E>`. Match only the relevant `Operation` errors. The [retry](examples/retry/main.rs) and [breaker](examples/breaker/main.rs) examples load rules from JSON. The original `retry::run` and `circuit_breaker::run` adapters remain available.
 
 ## Load at startup
 
@@ -208,9 +256,9 @@ Compile a [key specification](examples/http_key/key.json) at startup. A field na
 ]
 ```
 
-With a one-request budget, the first phone request by user 42 succeeds, the second is limited and a desktop request succeeds. Remove the second field and run again. The desktop request now shares the phone's budget. For simultaneous per-user and per-device limits, create two independent policies. Checking two policies sequentially can consume the first ticket even if the second policy denies admission.
+With local defaults the first two phone requests by user 42 succeed, the third returns 429 and the desktop request succeeds. Remove the second field and run again. The desktop request now shares the phone's budget. For simultaneous per-user and per-device limits, create two independent policies. Checking two policies sequentially can consume the first ticket even if the second policy denies admission.
 
-Enable the optional `http` feature. Run the [Tower example](examples/http_key/main.rs) with `cargo run --locked --features http --example http_key`. It sends three in-memory requests. The HTTP layer calls the limiter immediately and works independently of its optional `tokio` wait feature.
+Enable the optional `http` feature. Run the [Tower example](examples/http_key/main.rs) with `cargo run --locked --features http --example http_key`. It sends four in-memory requests. Change the budget without editing code with `READ_USER_LIMIT=1 cargo run --locked --features http,tokio --example http_key`. The HTTP layer calls the limiter immediately and works independently of its optional `tokio` wait feature.
 
 ```rust
 let sources = keygen::sources();

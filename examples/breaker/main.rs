@@ -1,11 +1,11 @@
 //! Simulate calls to a single dependency without a network connection.
 use http::{Response, StatusCode};
 use rust_msdk::{
-    adapters::http::circuit_breaker as http_breaker,
+    adapters::http::CircuitBreaker,
     components::flow::circuit_breaker::{Breaker, Error, Policy, State},
 };
 use serde::Deserialize;
-use std::{convert::Infallible, future::ready, time::Duration};
+use std::{convert::Infallible, future::ready, sync::Arc, time::Duration};
 
 #[derive(Deserialize)]
 struct Settings {
@@ -31,24 +31,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         window: Duration::from_millis(cfg.window_ms.into()),
         open_for: Duration::from_millis(cfg.open_for_ms.into()),
     };
-    let breaker = Breaker::new(p)?;
+    let breaker = Arc::new(Breaker::new(p)?);
     let statuses = cfg
         .statuses
         .into_iter()
         .map(StatusCode::from_u16)
         .collect::<Result<Vec<_>, _>>()?;
+    let breaker_http = CircuitBreaker::<Infallible>::new(breaker.clone(), statuses);
     for (i, status) in [503, 400, 502, 200, 503, 200, 200].into_iter().enumerate() {
         if i == 4 || i == 6 {
             tokio::time::sleep(p.open_for).await
         }
         let before = label(breaker.state());
-        let result = http_breaker::run(
-            &breaker,
-            &statuses,
-            |_: &Infallible| false,
-            || ready(Ok(Response::builder().status(status).body(()).unwrap())),
-        )
-        .await;
+        let result = breaker_http
+            .run(|| ready(Ok(Response::builder().status(status).body(()).unwrap())))
+            .await;
         match result {
             Ok(response) => println!(
                 "{before} {} -> {}",

@@ -1,13 +1,13 @@
 [package]
 name = "rust-msdk"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 description = "Port configuration and flow components for Microships applications"
 repository = "https://github.com/microships/rust-msdk"
 include = [
     "src/**", "tests/**", "README.md", "LICENSE", "examples/factory.rs", "examples/ratelimit.rs",
-    "examples/http_key/**", "examples/timeout.rs", "examples/retry/**", "examples/breaker/**",
+    "examples/support/**", "examples/http_key/**", "examples/timeout.rs", "examples/retry/**", "examples/breaker/**",
     "examples/users/.mship/mship.toml", "examples/users/.mship/config/**",
     "examples/users/.mship/variables/**",
 ]

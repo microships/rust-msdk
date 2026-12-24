@@ -1,5 +1,5 @@
 //! Key sources for HTTP request parts. No forwarding or identity headers are read.
-use crate::components::key::Extractor;
+use crate::components::key::{Extractor, Field, Generator};
 use http::request::Parts;
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
@@ -37,4 +37,24 @@ pub fn sources() -> HashMap<String, Extractor<Parts>> {
 
 fn attribute(read: fn(&Attributes) -> &str) -> Extractor<Parts> {
     Arc::new(move |p| Some(read(p.extensions.get::<Attributes>()?).to_owned()))
+}
+
+/// One budget across all devices of an authenticated caller.
+pub fn by_subject() -> Generator<Parts> {
+    preset(&["subject"])
+}
+
+/// One budget for each verified subject/device pair.
+pub fn by_subject_and_device() -> Generator<Parts> {
+    preset(&["subject", "device_id"])
+}
+
+/// Use the direct TCP peer supplied in request extensions.
+pub fn by_remote_ip() -> Generator<Parts> {
+    preset(&["remote_ip"])
+}
+
+fn preset(names: &[&str]) -> Generator<Parts> {
+    let fields: Vec<_> = names.iter().map(|name| Field::new(name, name)).collect();
+    Generator::new(&fields, &sources()).expect("built-in HTTP key sources must be registered")
 }

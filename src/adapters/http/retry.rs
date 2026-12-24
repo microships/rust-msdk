@@ -55,6 +55,39 @@ pub fn retry_after(raw: &str, now: SystemTime) -> Duration {
         .min(longest)
 }
 
+/// Reusable adapter for replay-safe operations. Only the selected statuses
+/// and errors explicitly selected by `on_error` can trigger a retry.
+#[cfg(feature = "tokio")]
+pub struct Retry<B, E> {
+    policy: Policy<B>,
+    statuses: Vec<StatusCode>,
+    on_error: super::ErrorFilter<E>,
+}
+
+#[cfg(feature = "tokio")]
+impl<B: Fn(u32) -> Duration, E> Retry<B, E> {
+    pub fn new(policy: Policy<B>, statuses: impl Into<Vec<StatusCode>>) -> Self {
+        Self {
+            policy,
+            statuses: statuses.into(),
+            on_error: Box::new(|_| false),
+        }
+    }
+
+    pub fn on_error(mut self, classify: impl Fn(&E) -> bool + Send + Sync + 'static) -> Self {
+        self.on_error = Box::new(classify);
+        self
+    }
+
+    /// Each call to send must build a fresh request, body and future.
+    pub async fn run<T, F: Future<Output = Result<Response<T>, E>>>(
+        &self,
+        send: impl FnMut() -> F,
+    ) -> Result<Response<T>, E> {
+        run(&self.policy, &self.statuses, &self.on_error, send).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

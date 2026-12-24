@@ -1,7 +1,7 @@
 //! Simulate a replay-safe read without sending requests.
 use http::{Response, StatusCode};
 use rust_msdk::{
-    adapters::http::retry as http_retry,
+    adapters::http::Retry,
     components::flow::{
         retry::{self, Policy},
         timeout,
@@ -44,27 +44,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, _>>()?;
     let budget = timeout::Policy::new(Duration::from_secs(5))?;
     let mut calls = 0;
-    let operation = http_retry::run(
-        &policy,
-        &statuses,
-        |err: &io::Error| err.kind() == io::ErrorKind::TimedOut,
-        || {
-            calls += 1;
-            if calls == 1 {
-                println!("transport error");
-                return ready(Err(io::ErrorKind::TimedOut.into()));
-            }
-            let status = if calls == 2 {
-                StatusCode::SERVICE_UNAVAILABLE
-            } else {
-                StatusCode::OK
-            };
-            println!("HTTP {}", status.as_u16());
-            let mut response = Response::new(());
-            *response.status_mut() = status;
-            ready(Ok(response))
-        },
-    );
+    let retry_http = Retry::new(policy, statuses)
+        .on_error(|err: &io::Error| err.kind() == io::ErrorKind::TimedOut);
+    let operation = retry_http.run(|| {
+        calls += 1;
+        if calls == 1 {
+            println!("transport error");
+            return ready(Err(io::ErrorKind::TimedOut.into()));
+        }
+        let status = if calls == 2 {
+            StatusCode::SERVICE_UNAVAILABLE
+        } else {
+            StatusCode::OK
+        };
+        println!("HTTP {}", status.as_u16());
+        let mut response = Response::new(());
+        *response.status_mut() = status;
+        ready(Ok(response))
+    });
     let response = budget.run(operation).await??;
     println!("calls={calls} final={}", response.status().as_u16());
     Ok(())
