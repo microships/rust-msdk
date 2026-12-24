@@ -1,0 +1,6 @@
+{
+  "failure_threshold": 2,
+  "window_ms": 10000,
+  "open_for_ms": 250,
+  "statuses": [502, 503, 504]
+}

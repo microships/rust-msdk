@@ -1,0 +1,8 @@
+{
+  "max_retries": 3,
+  "backoff": "exponential",
+  "initial_ms": 100,
+  "max_delay_ms": 2000,
+  "jitter": true,
+  "statuses": [429, 502, 503, 504]
+}

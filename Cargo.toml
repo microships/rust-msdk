@@ -3,17 +3,52 @@ name = "rust-msdk"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Runtime port configuration for Microships applications"
+description = "Port configuration and flow components for Microships applications"
 repository = "https://github.com/microships/rust-msdk"
 include = [
-    "src/**", "tests/**", "README.md", "LICENSE", "examples/factory.rs",
+    "src/**", "tests/**", "README.md", "LICENSE", "examples/factory.rs", "examples/ratelimit.rs",
+    "examples/http_key/**", "examples/timeout.rs", "examples/retry/**", "examples/breaker/**",
     "examples/users/.mship/mship.toml", "examples/users/.mship/config/**",
     "examples/users/.mship/variables/**",
 ]
 
+[features]
+http = ["dep:http", "dep:tower-layer", "dep:tower-service", "dep:futures-util", "dep:httpdate"]
+tokio = ["dep:tokio", "dep:fastrand"]
+
 [dependencies]
+fastrand = { version = "2", optional = true }
+httpdate = { version = "1", optional = true }
+serde_json = "1"
+http = { version = "1", optional = true }
+tower-layer = { version = "0.3", optional = true }
+tower-service = { version = "0.3", optional = true }
+futures-util = { version = "0.3", default-features = false, optional = true }
+tokio = { version = "1", optional = true, default-features = false, features = ["time", "rt"] }
 serde = { version = "1", features = ["derive"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", default-features = false, features = ["rt", "time", "macros", "test-util"] }
 tempfile = "3"
+
+[[example]]
+name = "http_key"
+path = "examples/http_key/main.rs"
+required-features = ["http"]
+
+[[example]]
+name = "timeout"
+path = "examples/timeout.rs"
+required-features = ["tokio"]
+
+[[example]]
+name = "retry"
+path = "examples/retry/main.rs"
+required-features = ["http", "tokio"]
+
+[[example]]
+name = "breaker"
+path = "examples/breaker/main.rs"
+required-features = ["http", "tokio"]

@@ -1,0 +1,51 @@
+[
+  {
+    "input": [
+      "readUser",
+      "user:42"
+    ],
+    "expected": "[\"user:42\",\"readUser\"]"
+  },
+  {
+    "input": [
+      "c",
+      "a:b"
+    ],
+    "expected": "[\"a:b\",\"c\"]"
+  },
+  {
+    "input": [
+      "b:c",
+      "a"
+    ],
+    "expected": "[\"a\",\"b:c\"]"
+  },
+  {
+    "input": [
+      "\"\"",
+      "a\n\t\u0000\u001b\\"
+    ],
+    "expected": "[\"a\\n\\t\\u0000\\u001b\\\\\",\"\\\"\\\"\"]"
+  },
+  {
+    "input": [
+      "\u26f5",
+      "\u00e1\ud83d\ude00"
+    ],
+    "expected": "[\"\u00e1\ud83d\ude00\",\"\u26f5\"]"
+  },
+  {
+    "input": [
+      "line\u2028paragraph\u2029",
+      "<>&"
+    ],
+    "expected": "[\"\\u003c\\u003e\\u0026\",\"line\\u2028paragraph\\u2029\"]"
+  },
+  {
+    "input": [
+      "<",
+      "\\u003c"
+    ],
+    "expected": "[\"\\\\u003c\",\"\\u003c\"]"
+  }
+]

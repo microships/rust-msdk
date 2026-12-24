@@ -1,0 +1,4 @@
+[
+  { "name": "user", "source": "subject" },
+  { "name": "device", "source": "device_id" }
+]
