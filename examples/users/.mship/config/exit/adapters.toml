@@ -1,0 +1,10 @@
+[memory]
+implements = ["UserStore"]
+
+[sqlite]
+implements = ["UserStore"]
+params = { path = "string" }
+
+[mysql]
+implements = ["UserStore"]
+params = { host = "string", port = "integer", tls = "boolean", timeout = "float", password = "secret" }

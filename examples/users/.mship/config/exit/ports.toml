@@ -1,0 +1,3 @@
+[userStore]
+contract = "UserStore"
+operations = ["read", "create"]

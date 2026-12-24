@@ -1,0 +1,5 @@
+[readUser]
+contract = "ReadUser"
+transport = "http"
+method = "GET"
+path = "/users/{id}"

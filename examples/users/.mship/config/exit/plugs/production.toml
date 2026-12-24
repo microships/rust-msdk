@@ -1,0 +1,7 @@
+[userStore]
+adapter = "mysql"
+host = "$USERS_HOST"
+port = 3306
+tls = true
+timeout = 2.5
+password = "$USERS_PASSWORD"

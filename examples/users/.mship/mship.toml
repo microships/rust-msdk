@@ -1,0 +1,8 @@
+name = "users"
+version = "1.0.0"
+msa = "0.4.0"
+format = 3
+env = "local"
+
+[commands]
+run = ""

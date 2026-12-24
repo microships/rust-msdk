@@ -1,0 +1,4 @@
+[httpServer]
+implements = ["ReadUser"]
+transport = "http"
+params = { origin = "string" }

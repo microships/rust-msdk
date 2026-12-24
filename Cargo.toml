@@ -1,0 +1,19 @@
+[package]
+name = "rust-msdk"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Runtime port configuration for Microships applications"
+repository = "https://github.com/microships/rust-msdk"
+include = [
+    "src/**", "tests/**", "README.md", "LICENSE", "examples/factory.rs",
+    "examples/users/.mship/mship.toml", "examples/users/.mship/config/**",
+    "examples/users/.mship/variables/**",
+]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+
+[dev-dependencies]
+tempfile = "3"
